@@ -162,6 +162,30 @@ function renderBoard() {
   });
 }
 
+function triggerBuzz(idx) {
+  if (!currentCell || buzzyTeam !== null) return;
+  if (idx < 0 || idx >= teams.length || lockedTeams.has(idx)) return;
+  buzzyTeam = idx;
+  updateBuzzerUI();
+  renderScoreboard();
+}
+
+function renderTouchBuzzers() {
+  const wrap = document.getElementById("touchBuzzers");
+  wrap.innerHTML = "";
+  teams.forEach((t, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const isLocked = lockedTeams.has(i);
+    const isActive = buzzyTeam === i;
+    btn.className = `buzz-square ${isActive ? "active" : ""} ${isLocked ? "locked" : ""}`;
+    btn.disabled = isLocked || (buzzyTeam !== null && !isActive);
+    btn.innerHTML = `<span class="num">${i + 1}</span><span class="lbl">${t.name}</span>`;
+    btn.onclick = () => triggerBuzz(i);
+    wrap.appendChild(btn);
+  });
+}
+
 function openCell(cIdx, pIdx, key) {
   clearTimeout(closeTimer);
   const slot = boardState[cIdx][pIdx];
@@ -237,15 +261,16 @@ function updateBuzzerUI(wrongNotice = "") {
     banner.textContent = wrongNotice;
   } else if (hasBuzz) {
     banner.classList.add("active");
-    banner.textContent = `در حال پاسخ: ${teams[buzzyTeam].name} (کلید ${buzzyTeam + 1})`;
+    banner.textContent = `در حال پاسخ: ${teams[buzzyTeam].name} (کلید/مربع ${buzzyTeam + 1})`;
   } else {
-    banner.textContent = `منتظر بازر با کلیدهای 1 تا ${teams.length}...`;
+    banner.textContent = `منتظر بازر با کلیدهای 1 تا ${teams.length} یا مربع‌های زیر...`;
   }
 
   document.getElementById("btnCorrect").disabled = !hasBuzz;
   document.getElementById("btnCorrectBlind").disabled = !hasBuzz || optionsVisible;
   document.getElementById("btnWrong").disabled = !hasBuzz;
   document.getElementById("btn5050").disabled = !hasBuzz || !optionsVisible || teams[buzzyTeam].used5050;
+  renderTouchBuzzers();
 }
 
 function revealAnswer() {
@@ -303,7 +328,7 @@ function handleWrong() {
     updateBuzzerUI("همه گروه‌ها پاسخ اشتباه دادند؛ خانه بسته می‌شود.");
     closeTimer = setTimeout(closeQuestion, 950);
   } else {
-    updateBuzzerUI(`پاسخ ${teams[failedTeam].name} قرمز/قفل شد؛ نوبت بازر برای بقیه گروه‌ها.`);
+    updateBuzzerUI(`پاسخ ${teams[failedTeam].name} قرمز/قفل شد؛ روی مربع بقیه گروه‌ها بزنید.`);
     renderScoreboard();
   }
 }
@@ -323,11 +348,7 @@ window.addEventListener("keydown", (e) => {
   if (!currentCell || buzzyTeam !== null) return;
   const num = Number(e.key);
   if (num >= 1 && num <= teams.length) {
-    const idx = num - 1;
-    if (lockedTeams.has(idx)) return;
-    buzzyTeam = idx;
-    updateBuzzerUI();
-    renderScoreboard();
+    triggerBuzz(num - 1);
   }
 });
 

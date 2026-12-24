@@ -85,6 +85,7 @@ button {
   border-radius: 12px;
   cursor: pointer;
   font-size: 0.92rem;
+  touch-action: manipulation;
   transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
 }
 
@@ -470,6 +471,71 @@ select {
   display: block;
 }
 
+/* ====== Touch Buzzer Squares (Mobile, Tablet & Desktop) ====== */
+.touch-buzzer-wrap {
+  margin: 10px 0 16px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(7, 11, 22, 0.72);
+  border: 1px solid var(--border);
+}
+
+.touch-buzzer-title {
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.touch-buzzers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 10px;
+}
+
+.buzz-square {
+  aspect-ratio: 1 / 1;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 16px;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  background: linear-gradient(180deg, #1b2f5e, #101c38);
+  color: var(--text);
+  padding: 8px;
+}
+
+.buzz-square .num {
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: var(--gold);
+  line-height: 1;
+}
+
+.buzz-square .lbl {
+  font-size: 0.78rem;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buzz-square.active {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #0f3b5e, #0b1f33);
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.28);
+}
+
+.buzz-square.locked {
+  border-color: rgba(239, 68, 68, 0.7);
+  background: rgba(127, 29, 29, 0.45);
+  opacity: 0.55;
+}
+
 .modal-footer {
   margin-top: 8px;
 }
@@ -521,5 +587,15 @@ select {
   }
   .modal {
     padding: 16px;
+  }
+  .touch-buzzers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .buzz-square {
+    min-height: 68px;
+  }
+  .buzz-square .num {
+    font-size: 1.4rem;
   }
 }
