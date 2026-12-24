@@ -8,7 +8,10 @@
 </head>
 <body>
   <header>
-    <h1>مسابقه عمومی دورهمی</h1>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <h1>مسابقه عمومی دورهمی</h1>
+    </div>
     <div class="controls">
       <button id="btnUndo" disabled>Undo</button>
       <button id="btnResetSetup">تنظیمات جدید</button>
@@ -31,6 +34,17 @@
           </select>
         </label>
         <label>
+          شروع سوال بدون نمایش گزینه
+          <select id="blindModeToggle">
+            <option value="on" selected>فعال</option>
+            <option value="off">غیرفعال</option>
+          </select>
+        </label>
+        <label>
+          جایزه پاسخ بدون گزینه (امتیاز)
+          <input id="blindBonusInput" type="number" min="0" max="2000" step="50" value="100" />
+        </label>
+        <label>
           فایل پشتیبان CSV (اختیاری)
           <input id="csvInput" type="file" accept=".csv,text/csv" />
         </label>
@@ -50,21 +64,30 @@
     <div class="modal">
       <div class="modal-top">
         <div id="qMeta" class="q-meta"></div>
-        <div id="bonusBadge" class="bonus-badge hidden"></div>
+        <div class="modal-badges">
+          <div id="blindBadge" class="blind-badge hidden"></div>
+          <div id="bonusBadge" class="bonus-badge hidden"></div>
+        </div>
       </div>
 
       <div id="buzzerBanner" class="buzzer-banner">منتظر بازر با کلیدهای کیبورد...</div>
       <div id="qText" class="q-text"></div>
+
+      <div id="blindActions" class="blind-actions hidden">
+        <button id="btnShowOptions" class="accent-btn">نمایش گزینه‌ها</button>
+      </div>
+
       <div id="qOptions" class="options"></div>
       <div id="qAnswerBox" class="answer-box"></div>
 
-      <div class="row between">
+      <div class="row between modal-footer">
         <div class="controls">
           <button id="btn5050" class="gold">۵۰/۵۰</button>
           <button id="btnReveal">نمایش پاسخ</button>
           <button id="btnUnlock">آزادسازی بازرها</button>
         </div>
         <div class="controls">
+          <button id="btnCorrectBlind" class="ok hidden" disabled>درست (+جایزه)</button>
           <button id="btnCorrect" class="ok" disabled>درست</button>
           <button id="btnWrong" class="err" disabled>غلط</button>
           <button id="btnCloseQ">بستن و ضربدر زدن</button>

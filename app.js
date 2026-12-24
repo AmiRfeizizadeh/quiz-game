@@ -1,16 +1,8 @@
 const FALLBACK_CSV = `category,points,q,opt0,opt1,opt2,opt3,ans
-جغرافیا,100,پایتخت ژاپن کدام شهر است؟,سئول,توکیو,کیوتو,اوزاکا,1
-جغرافیا,200,بزرگ‌ترین اقیانوس زمین کدام است؟,اطلس,هند,آرام,منجمد شمالی,2
-جغرافیا,400,کدام کشور بیشترین همسایه زمینی را دارد؟,روسیه,چین,برزیل,آلمان,1
-جغرافیا,600,دریاچه بایکال در کدام کشور است؟,مغولستان,قزاقستان,روسیه,کانادا,2
-جغرافیا,800,تنگه هرمز کدام دو پهنه آبی را وصل می‌کند؟,خلیج فارس و دریای عمان,دریای سرخ و خلیج عدن,دریای خزر و سیاه,خلیج فارس و سرخ,0
-جغرافیا,1000,کوچک‌ترین عضو مستقل سازمان ملل از نظر مساحت؟,موناکو,سان مارینو,لیختن‌اشتاین,آندورا,0
-علم روزمره,100,چرا آسمان در روز آبی دیده می‌شود؟,انعکاس دریا,پراکندگی نور خورشید,جذب ازون,دمای جو,1
-علم روزمره,200,ویتامین مرتبط با تابش خورشید کدام است؟,C,D,A,B12,1
-علم روزمره,400,چرا آب در ارتفاعات زودتر می‌جوشد؟,فشار هوا کمتر است,دما پایین‌تر است,چگالی بیشتر است,اکسیژن کمتر است,0
-علم روزمره,600,در کدام مایع یخ شناور نمی‌ماند؟,آب مقطر,آب نمک,الکل خالص,آب گرم,2
-علم روزمره,800,اثر دوپلر را کجا واضح‌تر می‌شنویم؟,آژیر آمبولانس,پژواک غار,رنگین‌کمان,رعدوبرق,0
-علم روزمره,1000,کدام فلز در دمای اتاق مایع است؟,گالیوم,جیوه,سدیم,آلومینیوم,1`;
+جغرافیا و سفر,100,پایتخت ژاپن کدام شهر است؟,سئول,توکیو,کیوتو,اوزاکا,1
+جغرافیا و سفر,200,بزرگ‌ترین اقیانوس زمین کدام است؟,اطلس,هند,آرام,منجمد شمالی,2
+علم روزمره و طبیعت,100,چرا آسمان در روز آبی دیده می‌شود؟,انعکاس دریا,پراکندگی نور خورشید,جذب ازون,دمای جو,1
+علم روزمره و طبیعت,200,ویتامین مرتبط با تابش خورشید کدام است؟,C,D,A,B12,1`;
 
 function parseCSV(text) {
   const rows = [];
@@ -53,14 +45,18 @@ function parseCSV(text) {
 }
 
 let bank = parseCSV(FALLBACK_CSV);
-let boardState = []; // { qObj, bonus: 'none' | 'double' | 'risk' }
+let boardState = [];
 let usedCells = new Set();
 let teams = [];
 let pickerIdx = 0;
 let currentCell = null;
 let buzzyTeam = null;
 let lockedTeams = new Set();
+let optionsVisible = true;
+let isBlindRound = false;
+let blindBonus = 100;
 let historyStack = [];
+let closeTimer = null;
 
 async function loadRepoCSV() {
   try {
@@ -115,6 +111,7 @@ function buildBoard() {
 function startGame() {
   const inputs = [...document.querySelectorAll("#namesGrid input")];
   teams = inputs.map((el, i) => ({ id: i, name: el.value.trim() || `گروه ${i + 1}`, score: 0, used5050: false }));
+  blindBonus = Math.max(0, Number(document.getElementById("blindBonusInput").value) || 0);
   pickerIdx = Math.floor(Math.random() * teams.length);
   historyStack = [];
   buildBoard();
@@ -166,25 +163,39 @@ function renderBoard() {
 }
 
 function openCell(cIdx, pIdx, key) {
+  clearTimeout(closeTimer);
   const slot = boardState[cIdx][pIdx];
   currentCell = { cIdx, pIdx, key, pts: bank.points[pIdx], catName: bank.categories[cIdx].name, ...slot };
   buzzyTeam = null;
   lockedTeams.clear();
 
+  isBlindRound = document.getElementById("blindModeToggle").value === "on";
+  optionsVisible = !isBlindRound;
+
   document.getElementById("qMeta").textContent = `${currentCell.catName} • ${currentCell.pts} امتیاز • انتخاب‌کننده: ${teams[pickerIdx].name}`;
-  const badge = document.getElementById("bonusBadge");
-  badge.className = "bonus-badge";
+
+  const bonusBadge = document.getElementById("bonusBadge");
+  bonusBadge.className = "bonus-badge";
   if (currentCell.bonus === "double") {
-    badge.classList.add("double");
-    badge.textContent = "خانه ویژه: دوبرابر اگر درست گفت";
+    bonusBadge.classList.add("double");
+    bonusBadge.textContent = "خانه ویژه: دوبرابر اگر درست گفت";
   } else if (currentCell.bonus === "risk") {
-    badge.classList.add("risk");
-    badge.textContent = "خانه ویژه: اگر اشتباه گفت منفی به اندازه ارزش سوال";
+    bonusBadge.classList.add("risk");
+    bonusBadge.textContent = "خانه ویژه: اگر اشتباه گفت منفی به اندازه ارزش سوال";
   } else {
-    badge.classList.add("hidden");
+    bonusBadge.classList.add("hidden");
+  }
+
+  const blindBadge = document.getElementById("blindBadge");
+  if (isBlindRound) {
+    blindBadge.className = "blind-badge";
+    blindBadge.textContent = `بدون گزینه (+${blindBonus} جایزه)`;
+  } else {
+    blindBadge.className = "blind-badge hidden";
   }
 
   document.getElementById("qText").textContent = currentCell.qObj.q;
+
   const optsEl = document.getElementById("qOptions");
   optsEl.innerHTML = "";
   currentCell.qObj.opts.forEach((opt, i) => {
@@ -192,6 +203,7 @@ function openCell(cIdx, pIdx, key) {
     d.className = "opt";
     d.dataset.opt = i;
     d.textContent = `${["الف", "ب", "ج", "د"][i]}. ${opt}`;
+    d.onclick = () => handleOptionClick(i, d);
     optsEl.appendChild(d);
   });
 
@@ -199,25 +211,47 @@ function openCell(cIdx, pIdx, key) {
   ansBox.className = "answer-box";
   ansBox.textContent = `پاسخ درست: ${currentCell.qObj.opts[currentCell.qObj.ans]}`;
 
+  syncOptionsVisibility();
   updateBuzzerUI();
   document.getElementById("qModal").classList.add("open");
   renderScoreboard();
 }
 
-function updateBuzzerUI() {
+function syncOptionsVisibility() {
+  const optsEl = document.getElementById("qOptions");
+  const blindActions = document.getElementById("blindActions");
+  const btnBlindCorrect = document.getElementById("btnCorrectBlind");
+
+  optsEl.classList.toggle("hidden", !optionsVisible);
+  blindActions.classList.toggle("hidden", optionsVisible);
+  btnBlindCorrect.classList.toggle("hidden", optionsVisible);
+}
+
+function updateBuzzerUI(wrongNotice = "") {
   const banner = document.getElementById("buzzerBanner");
   const hasBuzz = buzzyTeam !== null;
-  banner.classList.toggle("active", hasBuzz);
-  banner.textContent = hasBuzz
-    ? `در حال پاسخ: ${teams[buzzyTeam].name} (کلید ${buzzyTeam + 1})`
-    : `منتظر بازر با کلیدهای 1 تا ${teams.length}...`;
+  banner.classList.remove("active", "wrong-state");
+
+  if (wrongNotice) {
+    banner.classList.add("wrong-state");
+    banner.textContent = wrongNotice;
+  } else if (hasBuzz) {
+    banner.classList.add("active");
+    banner.textContent = `در حال پاسخ: ${teams[buzzyTeam].name} (کلید ${buzzyTeam + 1})`;
+  } else {
+    banner.textContent = `منتظر بازر با کلیدهای 1 تا ${teams.length}...`;
+  }
+
   document.getElementById("btnCorrect").disabled = !hasBuzz;
+  document.getElementById("btnCorrectBlind").disabled = !hasBuzz || optionsVisible;
   document.getElementById("btnWrong").disabled = !hasBuzz;
-  document.getElementById("btn5050").disabled = !hasBuzz || teams[buzzyTeam].used5050;
+  document.getElementById("btn5050").disabled = !hasBuzz || !optionsVisible || teams[buzzyTeam].used5050;
 }
 
 function revealAnswer() {
   if (!currentCell) return;
+  optionsVisible = true;
+  syncOptionsVisibility();
   document.getElementById("qAnswerBox").classList.add("show");
   document.querySelectorAll(".opt").forEach(el => {
     if (Number(el.dataset.opt) === currentCell.qObj.ans) el.classList.add("correct");
@@ -235,9 +269,54 @@ function pushHistory() {
 
 function closeQuestion() {
   if (currentCell) usedCells.add(currentCell.key);
-  currentCell = null; buzzyTeam = null; lockedTeams.clear();
+  currentCell = null;
+  buzzyTeam = null;
+  lockedTeams.clear();
   document.getElementById("qModal").classList.remove("open");
-  renderBoard(); renderScoreboard();
+  renderBoard();
+  renderScoreboard();
+}
+
+function awardCorrect(withBlindBonus) {
+  if (!currentCell || buzzyTeam === null) return;
+  pushHistory();
+  const baseGain = currentCell.bonus === "double" ? currentCell.pts * 2 : currentCell.pts;
+  const bonusGain = withBlindBonus ? blindBonus : 0;
+  teams[buzzyTeam].score += baseGain + bonusGain;
+  pickerIdx = buzzyTeam;
+  revealAnswer();
+  closeTimer = setTimeout(closeQuestion, 750);
+}
+
+function handleWrong() {
+  if (!currentCell || buzzyTeam === null) return;
+  pushHistory();
+  const failedTeam = buzzyTeam;
+  if (currentCell.bonus === "risk") {
+    teams[failedTeam].score -= currentCell.pts;
+  }
+  lockedTeams.add(failedTeam);
+  buzzyTeam = null;
+
+  if (lockedTeams.size >= teams.length) {
+    revealAnswer();
+    updateBuzzerUI("همه گروه‌ها پاسخ اشتباه دادند؛ خانه بسته می‌شود.");
+    closeTimer = setTimeout(closeQuestion, 950);
+  } else {
+    updateBuzzerUI(`پاسخ ${teams[failedTeam].name} قرمز/قفل شد؛ نوبت بازر برای بقیه گروه‌ها.`);
+    renderScoreboard();
+  }
+}
+
+function handleOptionClick(optIndex, el) {
+  if (!currentCell || buzzyTeam === null || !optionsVisible) return;
+  if (optIndex === currentCell.qObj.ans) {
+    el.classList.add("correct");
+    awardCorrect(false);
+  } else {
+    el.classList.add("wrong-pick");
+    handleWrong();
+  }
 }
 
 window.addEventListener("keydown", (e) => {
@@ -247,60 +326,54 @@ window.addEventListener("keydown", (e) => {
     const idx = num - 1;
     if (lockedTeams.has(idx)) return;
     buzzyTeam = idx;
-    updateBuzzerUI(); renderScoreboard();
+    updateBuzzerUI();
+    renderScoreboard();
   }
 });
 
 document.getElementById("countInput").oninput = renderTeamInputs;
 document.getElementById("startGameBtn").onclick = startGame;
+document.getElementById("btnShowOptions").onclick = () => {
+  optionsVisible = true;
+  syncOptionsVisibility();
+  updateBuzzerUI();
+};
 document.getElementById("btnReveal").onclick = revealAnswer;
-document.getElementById("btnUnlock").onclick = () => { buzzyTeam = null; lockedTeams.clear(); updateBuzzerUI(); renderScoreboard(); };
+document.getElementById("btnUnlock").onclick = () => {
+  buzzyTeam = null;
+  lockedTeams.clear();
+  updateBuzzerUI();
+  renderScoreboard();
+};
 
 document.getElementById("btn5050").onclick = () => {
-  if (!currentCell || buzzyTeam === null) return;
+  if (!currentCell || buzzyTeam === null || !optionsVisible) return;
   const t = teams[buzzyTeam];
   if (t.used5050) return;
   const wrongs = [...document.querySelectorAll(".opt")].map(el => Number(el.dataset.opt)).filter(i => i !== currentCell.qObj.ans);
   wrongs.sort(() => Math.random() - 0.5).slice(0, 2).forEach(i => document.querySelector(`.opt[data-opt="${i}"]`)?.classList.add("dimmed"));
   t.used5050 = true;
-  updateBuzzerUI(); renderScoreboard();
+  updateBuzzerUI();
+  renderScoreboard();
 };
 
-document.getElementById("btnCorrect").onclick = () => {
-  if (!currentCell || buzzyTeam === null) return;
-  pushHistory();
-  const gain = currentCell.bonus === "double" ? currentCell.pts * 2 : currentCell.pts;
-  teams[buzzyTeam].score += gain;
-  pickerIdx = buzzyTeam;
+document.getElementById("btnCorrectBlind").onclick = () => awardCorrect(true);
+document.getElementById("btnCorrect").onclick = () => awardCorrect(false);
+document.getElementById("btnWrong").onclick = handleWrong;
+document.getElementById("btnCloseQ").onclick = () => {
   revealAnswer();
-  setTimeout(closeQuestion, 650);
+  closeTimer = setTimeout(closeQuestion, 400);
 };
-
-document.getElementById("btnWrong").onclick = () => {
-  if (!currentCell || buzzyTeam === null) return;
-  pushHistory();
-  if (currentCell.bonus === "risk") {
-    teams[buzzyTeam].score -= currentCell.pts;
-  }
-  lockedTeams.add(buzzyTeam);
-  buzzyTeam = null;
-  if (lockedTeams.size >= teams.length) {
-    revealAnswer();
-    setTimeout(closeQuestion, 900);
-  } else {
-    updateBuzzerUI(); renderScoreboard();
-  }
-};
-
-document.getElementById("btnCloseQ").onclick = () => { revealAnswer(); setTimeout(closeQuestion, 350); };
 
 document.getElementById("btnUndo").onclick = () => {
+  clearTimeout(closeTimer);
   const snap = historyStack.pop();
   if (!snap) return;
   teams.forEach((t, i) => { t.score = snap.scores[i]; t.used5050 = snap.used5050[i]; });
   pickerIdx = snap.pickerIdx;
   usedCells = new Set(snap.usedCells);
-  renderBoard(); renderScoreboard();
+  renderBoard();
+  renderScoreboard();
 };
 
 document.getElementById("btnResetSetup").onclick = () => {
