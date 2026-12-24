@@ -172,6 +172,7 @@ function triggerBuzz(idx) {
 
 function renderTouchBuzzers() {
   const wrap = document.getElementById("touchBuzzers");
+  if (!wrap) return;
   wrap.innerHTML = "";
   teams.forEach((t, i) => {
     const btn = document.createElement("button");
@@ -184,6 +185,12 @@ function renderTouchBuzzers() {
     btn.onclick = () => triggerBuzz(i);
     wrap.appendChild(btn);
   });
+}
+
+function hasAllFourIntactOptions() {
+  const opts = [...document.querySelectorAll(".opt")];
+  if (opts.length !== 4) return false;
+  return opts.every(el => !el.classList.contains("dimmed") && !el.classList.contains("wrong-pick"));
 }
 
 function openCell(cIdx, pIdx, key) {
@@ -269,18 +276,28 @@ function updateBuzzerUI(wrongNotice = "") {
   document.getElementById("btnCorrect").disabled = !hasBuzz;
   document.getElementById("btnCorrectBlind").disabled = !hasBuzz || optionsVisible;
   document.getElementById("btnWrong").disabled = !hasBuzz;
-  document.getElementById("btn5050").disabled = !hasBuzz || !optionsVisible || teams[buzzyTeam].used5050;
+
+  // کارت ۵۰/۵۰ فقط برای گروه اول و زمانی که دقیقاً ۴ گزینه دست‌نخورده باقی مانده باشد
+  const canUse5050 =
+    hasBuzz &&
+    optionsVisible &&
+    !teams[buzzyTeam].used5050 &&
+    lockedTeams.size === 0 &&
+    hasAllFourIntactOptions();
+
+  document.getElementById("btn5050").disabled = !canUse5050;
   renderTouchBuzzers();
 }
 
+// نمایش پاسخ برای داور بدون باز کردن گزینه‌ها در حالت بدون گزینه
 function revealAnswer() {
   if (!currentCell) return;
-  optionsVisible = true;
-  syncOptionsVisibility();
   document.getElementById("qAnswerBox").classList.add("show");
-  document.querySelectorAll(".opt").forEach(el => {
-    if (Number(el.dataset.opt) === currentCell.qObj.ans) el.classList.add("correct");
-  });
+  if (optionsVisible) {
+    document.querySelectorAll(".opt").forEach(el => {
+      if (Number(el.dataset.opt) === currentCell.qObj.ans) el.classList.add("correct");
+    });
+  }
 }
 
 function pushHistory() {
@@ -306,7 +323,7 @@ function awardCorrect(withBlindBonus) {
   if (!currentCell || buzzyTeam === null) return;
   pushHistory();
   const baseGain = currentCell.bonus === "double" ? currentCell.pts * 2 : currentCell.pts;
-  const bonusGain = withBlindBonus ? blindBonus : 0;
+  const bonusGain = withBlindBonus && !optionsVisible ? blindBonus : 0;
   teams[buzzyTeam].score += baseGain + bonusGain;
   pickerIdx = buzzyTeam;
   revealAnswer();
@@ -324,6 +341,8 @@ function handleWrong() {
   buzzyTeam = null;
 
   if (lockedTeams.size >= teams.length) {
+    optionsVisible = true;
+    syncOptionsVisibility();
     revealAnswer();
     updateBuzzerUI("همه گروه‌ها پاسخ اشتباه دادند؛ خانه بسته می‌شود.");
     closeTimer = setTimeout(closeQuestion, 950);
@@ -369,6 +388,7 @@ document.getElementById("btnUnlock").onclick = () => {
 
 document.getElementById("btn5050").onclick = () => {
   if (!currentCell || buzzyTeam === null || !optionsVisible) return;
+  if (lockedTeams.size > 0 || !hasAllFourIntactOptions()) return;
   const t = teams[buzzyTeam];
   if (t.used5050) return;
   const wrongs = [...document.querySelectorAll(".opt")].map(el => Number(el.dataset.opt)).filter(i => i !== currentCell.qObj.ans);
@@ -382,6 +402,8 @@ document.getElementById("btnCorrectBlind").onclick = () => awardCorrect(true);
 document.getElementById("btnCorrect").onclick = () => awardCorrect(false);
 document.getElementById("btnWrong").onclick = handleWrong;
 document.getElementById("btnCloseQ").onclick = () => {
+  optionsVisible = true;
+  syncOptionsVisibility();
   revealAnswer();
   closeTimer = setTimeout(closeQuestion, 400);
 };
